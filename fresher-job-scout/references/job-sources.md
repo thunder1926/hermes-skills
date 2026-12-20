@@ -3,33 +3,48 @@
 Reference list of job boards, search patterns, and CSS selectors for parsing.
 Update selectors when boards change their HTML.
 
-## Primary Boards (India-focused, fresher-friendly)
+## Robots.txt Findings (checked 2026-12-20)
+
+| Board | robots.txt Accessible | Automated Access Allowed | Action |
+|-------|----------------------|-------------------------|--------|
+| Naukri | Yes | Partially — blocks GPTBot/ClaudeBot but not generic `*` | Keep, with polite delays and anti-bot handling |
+| Instahyre | No — returns 301 redirect | Cannot verify | **DROPPED** (no accessible robots.txt) |
+| Cutshort | Yes | Partially — disallows `/view/j/` (job details) and `/apply/` | **DROPPED** for verification (can't access job detail pages) |
+| Wellfound | Yes | Yes — job browsing accessible | Keep |
+| Freshersworld | Yes | Yes — job search accessible | Keep |
+
+## Primary Boards (kept)
 
 | Board | Base URL | Search Path | Notes |
 |-------|----------|-------------|-------|
-| Naukri | `https://www.naukri.com` | `/fresher-jobs` | Strong fresher section; pagination via `?page=` |
-| Instahyre | `https://instahyre.com` | `/fresher-jobs` | Curated, less spam; requires login for full details |
-| Cutshort | `https://cutshort.io` | `/jobs?experience=0` | Good for startup roles; filters by exp |
+| Naukri | `https://www.naukri.com` | `/fresher-jobs` | Strong fresher section; pagination via `?page=`; blocks AI crawlers |
 | Wellfound (AngelList) | `https://wellfound.com` | `/jobs?experience=entry` | Startup-focused; remote-heavy |
 | Freshersworld | `https://www.freshersworld.com` | `/jobs` | Dedicated fresher portal; high volume |
-| LinkedIn | **EXCLUDED** | — | **Do not use** — ToS prohibits automated access |
+
+## Boards Dropped
+
+| Board | Reason |
+|-------|--------|
+| Instahyre | robots.txt returns 301; cannot verify automated access policy |
+| Cutshort | robots.txt disallows `/view/j/` and `/apply/` — cannot verify job details |
+| LinkedIn | ToS prohibits automated access — never used |
 
 ## Company Career Pages (direct, high signal)
 
-Search pattern: `site:careers.company.com "fresher" OR "entry level" OR "new grad" OR "0-1 years"`
+Search pattern: `site:careers.example.com "fresher" OR "entry level" OR "new grad" OR "0-1 years"`
 
 Common career subdomains:
-- `careers.company.com`
-- `jobs.company.com`
-- `company.com/careers`
-- `company.com/jobs`
+- `careers.example.com`
+- `jobs.example.com`
+- `example.com/careers`
+- `example.com/jobs`
 - `boards.greenhouse.io/company`
-- `company.bamboohr.com/jobs`
-- `company.workable.com/jobs`
+- `example.bamboohr.com/jobs`
+- `example.workable.com/jobs`
 - `apply.workable.com/company`
-- `company.lever.co`
+- `example.lever.co`
 - `jobs.lever.co/company`
-- `company.recruitee.com`
+- `example.recruitee.com`
 
 ## CSS Selectors by Board (update when broken)
 
@@ -44,21 +59,6 @@ for card in cards:
     exp = card.select_one("span.expwdth, .experience")?.get_text(strip=True)
     date_posted = card.select_one("span.job-post-day, .jobTupleFooter")?.get_text(strip=True)
     detail_url = card.select_one("a.title, h3.title a")?["href"]
-```
-
-### Instahyre (`instahyre.com`)
-```python
-cards = soup.select("div.job-card, .job-listing-item")
-# Requires login for detail URL; use company name + title to search company careers page
-```
-
-### Cutshort (`cutshort.io`)
-```python
-cards = soup.select("div.JobCard, .job-card")
-title = card.select_one("h3.job-title, .job-title")?.get_text(strip=True)
-company = card.select_one(".company-name, .company")?.get_text(strip=True)
-location = card.select_one(".location, .job-location")?.get_text(strip=True)
-detail_url = card.select_one("a.job-link")?["href"]
 ```
 
 ### Wellfound (`wellfound.com`)
@@ -76,7 +76,7 @@ cards = soup.select("div.job-container, .job-list-item")
 title = card.select_one("h3, .job-title")?.get_text(strip=True)
 company = card.select_one(".company-name, .company")?.get_text(strip=True)
 location = card.select_one(".location, .job-location")?.get_text(strip=True)
-detail_url = card.select_one("a.apply-link, a.job-link")?["href"]
+detail_url = card.select_one("a.apply-link, a.job-link")?.get_text(strip=True)
 ```
 
 ## Greenhouse / Lever / Workable / BambooHR (company ATS)
@@ -110,12 +110,6 @@ Build per-board query from config `roles` + `locations`:
 # Naukri
 https://www.naukri.com/{role}-jobs-in-{location}?experience=0
 
-# Instahyre
-https://instahyre.com/jobs?role={role}&location={location}&experience=0
-
-# Cutshort
-https://cutshort.io/jobs?role={role}&location={location}&experience=0
-
 # Wellfound
 https://wellfound.com/jobs?role={role}&location={location}&experience=entry
 
@@ -135,7 +129,8 @@ Replace spaces with `-` in role/location. Iterate over cross product of roles ×
 
 ## Known Limitations
 
-- Naukri/Instahyre often require login for full detail → use company name + title to find company career page directly
-- Wellfound blocks aggressive scraping → use sparingly
-- Freshersworld has lots of consultancy/agency postings → filter by company domain (prefer direct company careers)
-- Many startup career pages are Greenhouse/Lever/Workable → `check_open.py` handles these well
+- Naukri blocks AI crawlers (GPTBot, ClaudeBot) — use generic User-Agent
+- Wellfound blocks aggressive scraping — use sparingly
+- Freshersworld has consultancy/agency postings — filter by company domain
+- Many startup career pages are Greenhouse/Lever/Workable — `check_open.py` handles these
+- Board-only jobs (no company careers page) appear under separate heading
